@@ -1,18 +1,36 @@
 {
-  "name": "Carga de producción: Extrusión",
-  "short_name": "Extrusión",
-  "description": "Carga de bobinas de extrusión para tablets de planta.",
+  "name": "Producarga",
+  "short_name": "Producarga",
+  "description": "Carga de producción de extrusión, impresión y confección, con trazabilidad por QR.",
   "lang": "es-AR",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "orientation": "landscape",
-  "background_color": "#F6F7FB",
-  "theme_color": "#0F6FDE",
+  "background_color": "#14212B",
+  "theme_color": "#14212B",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
