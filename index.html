@@ -490,6 +490,30 @@ tbody tr td:first-child{box-shadow:inset 5px 0 0 var(--pc)}
 .lg-mark .pc-c{--fx:0px;--fy:26px;animation:pcReg .9s cubic-bezier(.2,.8,.2,1) .45s both}
 @media (max-width:820px){.login{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-art{padding:24px}.lg-art .lg-mark{width:90px;margin:0 0 12px}.lg-inks{display:none}}
 @media (prefers-reduced-motion: reduce){.lg-mark g{animation:none!important}}
+
+/* Logística y estado de pedidos */
+.p-log{--pc:#9DB0BC;--pc-ink:#40525E}
+.main[data-proc="log"]{--pc:#9DB0BC;--pc-ink:#40525E}
+.e0{--sc:var(--c)}.e6{--sc:#7A8B96}.e7{--sc:var(--bad)}
+.etag.e6{background:#E3E9ED;color:#33434E}.etag.e7{background:var(--bad-soft);color:var(--bad)}.etag.e1{color:#fff}.etag.e5{color:#fff}
+.stcard.info{cursor:default}
+.flowsep{width:1px;align-self:stretch;background:var(--line-2);margin:0 6px}
+.maqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}
+.maqcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;box-shadow:inset 5px 0 0 var(--pc)}
+.maqcard{color:var(--ink)}
+.maqcard .tproc{color:var(--pc-ink)}
+.maqcard b{font-stretch:85%;font-weight:760}
+.maqcard small{color:var(--ink-2)}
+.maqcard.libre{background:transparent;border-style:dashed;box-shadow:none;opacity:.8}
+.stktabs,.lgtabs{margin:6px 0 14px;max-width:640px}
+.estchips{margin-bottom:10px}
+.tergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.tercard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:inset 5px 0 0 #7A8B96}
+.lghead{margin-top:18px}
+.lgcard{margin-bottom:12px;gap:8px;box-shadow:inset 6px 0 0 var(--c)}
+.lgcard .pn{font-stretch:80%;font-weight:800;font-size:1.3rem;margin-right:6px}
+.lgcant{max-width:180px}
+.lgelegir{margin-top:14px}
 </style>
 </head>
 <body>
@@ -12925,6 +12949,7 @@ MAQS.I2 = {proc: 'imp', code: 'I2', name: 'Impresora 2 colores', label: 'Impreso
 MAQS.I4 = {proc: 'imp', code: 'I4', name: 'Impresora 4 colores', label: 'Impresora 4 colores', valor: 'IMP 4 COLORES', base: {}, step: {}};
 MAQS.GURIS = {proc: 'conf', code: 'GU', name: 'Guris', label: 'Confeccionadora Guris', valor: 'GURIS', base: {}, step: {}};
 MAQS.VIKING = {proc: 'conf', code: 'VK', name: 'Viking', label: 'Confeccionadora Viking', valor: 'VIKING', base: {}, step: {}};
+MAQS.LOGISTICA = {proc: 'log', code: 'LG', name: 'Logística', label: 'Logística', valor: 'LOGÍSTICA', base: {}, step: {}};
 const stepOf = k => MAQS[S.maq].step[k] || 1;
 const TOLP = 2;
 const flagOf = dev => dev > TOLP ? 'Pasada de peso' : dev < -TOLP ? 'Le faltó peso' : null;
@@ -13031,11 +13056,11 @@ function bar() {
   return `<div class="bar">
     <span class="maqname">${MAQS[S.maq].label}</span>
     <nav class="nav" aria-label="Secciones">
-      <button data-act="view" data-v="pend" ${S.view === 'pend' ? 'aria-current="page"' : ''}>Trabajos pendientes</button>
-      <button data-act="view" data-v="carga" ${S.view === 'carga' ? 'aria-current="page"' : ''}>Carga ${c ? `<span class="dot" aria-label="${proc() === 'ext' ? 'corrida abierta' : 'bobina en proceso'}"></span>` : ''}</button>
+      ${proc() === 'log' ? '' : `<button data-act="view" data-v="pend" ${S.view === 'pend' ? 'aria-current="page"' : ''}>Trabajos pendientes</button>`}
+      <button data-act="view" data-v="carga" ${S.view === 'carga' ? 'aria-current="page"' : ''}>${proc() === 'log' ? 'Terceros' : 'Carga'} ${c ? `<span class="dot" aria-label="${proc() === 'ext' ? 'corrida abierta' : 'bobina en proceso'}"></span>` : ''}</button>
       <button data-act="view" data-v="stock" ${S.view === 'stock' ? 'aria-current="page"' : ''}>Stock</button>
     </nav>
-    <span class="who">${op ? `<span class="avatar">${op[0]}</span><span>${op}</span>` : '<span>Sin operario</span>'}</span>
+    <span class="who">${proc() === 'log' ? '' : op ? `<span class="avatar">${op[0]}</span><span>${op}</span>` : '<span>Sin operario</span>'}</span>
     <span class="sync" id="sync" role="status">${syncText()}</span>
     ${S.installEvt ? '<button class="btn small go" data-act="install">Instalar app</button>' : ''}
     <button class="gear" data-act="view" data-v="config" aria-label="Configuración" ${S.view === 'config' ? 'aria-current="page"' : ''}>⚙</button>
@@ -13514,6 +13539,8 @@ async function flush() {
         toast(`Etiqueta ${l.lote} enviada a la impresora`);
       } else if (op.tipo === 'cerrar') {
         await api('cerrar', op.datos);
+      } else if (op.tipo === 'maquina') {
+        await api('maquina', op.datos);
       } else if (op.tipo === 'impresion' || op.tipo === 'confeccion' || op.tipo === 'soltar') {
         await api(op.tipo, op.datos);
         if (op.tipo !== 'soltar') toast(`Bobina ${op.datos.lote} registrada en el Sheets`);
@@ -13622,6 +13649,8 @@ async function cargarStock(manual) {
   try {
     const j = await api('enProceso');
     STK.rows = j.filas || []; STK.hora = hhmm(new Date());
+    STK.maquinas = j.maquinas || [];
+    STK.estados = j.estados && j.estados.length ? j.estados : ((await api('estados').catch(() => ({}))).estados || []);
     store.set('cache-stock', STK.rows); store.set('cache-hora-stock', STK.hora);
     if (manual) toast('Stock actualizado');
   } catch (e) { SYNC.err = e.message; if (manual) toast(e.message); }
@@ -13681,33 +13710,6 @@ function pend2HTML() {
 }
 
 /* ---------- stock por etapa ---------- */
-function stockHTML() {
-  const sum = (rs, k) => rs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
-  const por = Object.fromEntries(ETAPAS.map(e => [e, STK.rows.filter(r => r['Etapa'] === e)]));
-  const cards = ETAPAS.map((e, i) => {
-    const rs = por[e], conf = e === 'Depósito confeccionado';
-    return `${i ? '<span class="flowarrow" aria-hidden="true">→</span>' : ''}<button class="stcard ${ETAPA_CLS[e]} ${STK.filtro === e ? 'on' : ''}" data-act="w-filtro" data-v="${e}">
-      <span class="stname">${e}</span><span class="stnum">${rs.length}</span>
-      <span class="stsub">${conf ? `${fmt(sum(rs, 'Cantidad confeccionada'), 0)} unidades` : `${rs.length === 1 ? 'bobina' : 'bobinas'}, ${fmt(sum(rs, 'Peso de bobina (kg)'), 1)} kg`}</span></button>`;
-  }).join('');
-  const q = STK.q.trim().toLowerCase();
-  const lista = STK.rows.filter(r => !STK.filtro || r['Etapa'] === STK.filtro)
-    .filter(r => !q || [r['LOTE N°'], r['N° de Partida'], r['Cuenta'], r['Medidas de bobina']].some(x => String(x ?? '').toLowerCase().includes(q)))
-    .sort((a, b) => ETAPAS.indexOf(a['Etapa']) - ETAPAS.indexOf(b['Etapa']) || String(b['Desde']).localeCompare(String(a['Desde'])));
-  return `<div class="body">
-    <div class="row between"><div><h2 class="q">Stock por etapa</h2><p class="hint">Lo que hay en planta ahora, según la hoja En proceso. Tocá una etapa para ver sus bobinas.</p></div>
-      <div class="row"><span class="hint">${STK.loading ? 'Actualizando…' : STK.hora ? `Actualizado ${STK.hora}` : ''}</span><button class="btn small" data-act="w-stock" ${STK.loading ? 'disabled' : ''}>Actualizar</button></div></div>
-    <div class="flow">${cards}</div>
-    <div class="toolbar"><input class="search" type="search" data-in="w.sq" placeholder="Buscar por lote, partida, cliente o medida" value="${esc(STK.q)}" aria-label="Buscar en el stock">
-      ${STK.filtro ? `<button class="btn small" data-act="w-filtro" data-v="">Ver todas las etapas</button>` : ''}<span class="hint">${lista.length} ${lista.length === 1 ? 'bobina' : 'bobinas'}</span></div>
-    <div class="tablewrap"><table class="plain"><thead><tr><th>Lote</th><th>Partida</th><th>Cuenta</th><th>Medidas</th><th>Etapa</th><th>Máquina</th><th>Peso</th><th>Unidades</th><th>Desde</th></tr></thead>
-    <tbody>${lista.length ? lista.map(r => `<tr><td class="num">${esc(r['LOTE N°'])}</td><td class="num">${esc(r['N° de Partida'])}</td><td>${esc(r['Cuenta'] || '')}</td>
-      <td class="num">${esc(r['Medidas de bobina'] || '')}</td><td><span class="etag ${ETAPA_CLS[r['Etapa']] || ''}">${esc(r['Etapa'])}</span></td>
-      <td>${esc(r['Máquina'] || '')}</td><td class="num">${r['Peso de bobina (kg)'] !== '' && r['Peso de bobina (kg)'] != null ? fmt(r['Peso de bobina (kg)'], 1) + ' kg' : '—'}</td>
-      <td class="num">${r['Cantidad confeccionada'] ? fmt(r['Cantidad confeccionada'], 0) : '—'}</td><td>${esc(r['Desde'] || '')}</td></tr>`).join('')
-      : `<tr><td colspan="9"><p class="hint">${STK.loading ? 'Cargando…' : 'No hay bobinas para mostrar.'}</p></td></tr>`}</tbody></table></div></div>`;
-}
-
 /* ---------- lector de QR ---------- */
 const CAM = {stream: null, timer: 0, det: null, canvas: null, last: '', lastT: 0};
 async function camStart() {
@@ -13760,19 +13762,14 @@ async function tomaDePrueba() {
   const p = proc();
   let filas = P2.proc === p && P2.rows.length ? P2.rows : [];
   if (!filas.length) { try { filas = (await api('pendientes', {proceso: p})).filas || []; } catch (e) {} }
-  const o = filas.find(r => r['N° de partida']) || null;
-  const n = (store.get('prueba-n-' + dKey(), 0) || 0) + 1; store.set('prueba-n-' + dKey(), n);
-  const lote = `${dKey()}-PR-${String(n).padStart(3, '0')}`;
-  const ahora = new Date();
-  const bobina = {'LOTE N°': lote, 'N° de Partida': o ? o['N° de partida'] : 'PRUEBA', 'Cuenta': o ? o['Cuenta'] : 'BOBINA DE PRUEBA',
-    'Medidas de bobina': o ? (o['Medidas de bobina'] || o['Medidas'] || '') : '', 'Material': o ? (o['Tipo de material'] || '') : '',
-    'Etapa': p === 'imp' ? 'En impresión' : 'En confección', 'Etapa anterior': p === 'imp' ? 'Depósito extrudado' : 'Depósito impreso',
-    'Máquina': MAQS[S.maq].valor, 'Operador': up(W.op), 'Peso de bobina (kg)': 25, 'Metros impresos': p === 'conf' && o && o['Metros por bobina'] ? o['Metros por bobina'] : '',
-    'Lleva impresión': 'Sí', 'Desde': ahora.toISOString()};
-  return {bobina, orden: o, inicio: `${dShort(ahora)} ${hhmm(ahora)}`, retoma: false, llevaImpresion: true,
-    extra: p === 'conf' ? {yaConfeccionado: (o && o['Ya confeccionado']) || 0} : {}, prueba: true};
+  const o = filas.find(r => r['N° de partida']) || {};
+  const j = await api('tomar', {proceso: p, lote: CLAVE_PRUEBA, prueba: true, maquina: MAQS[S.maq].valor, operador: up(W.op),
+    bobina: {'N° de Partida': o['N° de partida'] || 'PRUEBA', 'Cuenta': o['Cuenta'] || 'BOBINA DE PRUEBA', 'Medidas de bobina': o['Medidas de bobina'] || o['Medidas'] || '', 'Material': o['Tipo de material'] || ''}});
+  j.prueba = true;
+  return j;
 }
 async function leerLote(texto) {
+  if (proc() === 'log') return logLeer(texto);
   const lote = String(texto || '').trim().toUpperCase();
   if (W.busy) return;
   const esPrueba = lote === CLAVE_PRUEBA;
@@ -13976,7 +13973,7 @@ function handle2(b) {
   }
   else if (a === 'w-soltar') {
     const lote = W.toma.bobina['LOTE N°'];
-    if (!W.toma.prueba) encolar({tipo: 'soltar', localId: newId(), datos: {lote, maquina: MAQS[S.maq].valor, operador: up(W.op), motivo: 'Devuelta desde la tablet'}});
+    encolar({tipo: 'soltar', localId: newId(), datos: {lote, maquina: MAQS[S.maq].valor, operador: up(W.op), motivo: 'Devuelta desde la tablet'}});
     toast(`Bobina ${lote} devuelta a ${W.toma.bobina['Etapa anterior'] || 'su depósito'}`);
     reset2(true);
   }
@@ -13988,6 +13985,7 @@ function input2(e) {
   const t = e.target, k = t.dataset.in;
   if (!k || !k.startsWith('w.')) return false;
   if (k === 'w.q') { P2.q = t.value; render(); const i = $('[data-in="w.q"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return true; }
+  if (inputLog(t)) return true;
   if (k === 'w.sq') { STK.q = t.value; render(); const i = $('[data-in="w.sq"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return true; }
   if (k === 'w.manual') { W.manual = t.value; return true; }
   const campo = k.slice(4);
@@ -13997,7 +13995,11 @@ function input2(e) {
   return true;
 }
 function after2() {
-  if (proc() !== 'ext' && S.view === 'carga' && !W.saved && pasoId2() === 'scan' && W.op) {
+  if (proc() === 'log' && !LG.hora && !LG.loading) setTimeout(() => logCargar(), 0);
+  if (proc() === 'log' && S.view === 'carga' && LG.tab !== 'etiquetas' && !LG.elegir) {
+    if (CAM.stream) camAttach(); else camStart();
+    const i = $('#scanin'); if (i && !W.manual && document.activeElement !== i && !('ontouchstart' in window)) i.focus();
+  } else if (proc() !== 'ext' && proc() !== 'log' && S.view === 'carga' && !W.saved && pasoId2() === 'scan' && W.op) {
     if (CAM.stream) camAttach(); else camStart();
     const i = $('#scanin'); if (i && !W.manual && document.activeElement !== i && !('ontouchstart' in window)) i.focus();
   } else camStop();
@@ -14053,6 +14055,7 @@ function irATarea(id) {
   cargarPendientes();
 }
 function nuevaTarea(maq) {
+  if (procDe(maq) === 'log') setTimeout(() => logCargar(), 0);
   const ya = TAREAS.find(t => t.maq === maq);
   if (ya) { irATarea(ya.id); toast(`Ya tenías abierta ${lblMaq(maq)}`); return; }
   if (!puedeCambiar()) return;
@@ -14068,6 +14071,7 @@ function cerrarTarea(id) {
   if (e.s.corr) { toast(`Cerrá la corrida de ${lblMaq(t.maq)} antes de terminar la tarea`); return; }
   if (HAY_W && e.w.toma) { toast(`Terminá o devolvé la bobina de ${lblMaq(t.maq)} antes de terminar la tarea`); return; }
   if (id === TACT && !puedeCambiar()) return;
+  if (procDe(t.maq) === 'ext' && e.s.setup && e.s.setup.avisada) encolar({tipo: 'maquina', localId: newId(), datos: {maquina: t.maq, fin: true}});
   TAREAS.splice(TAREAS.indexOf(t), 1);
   if (id === TACT) {
     TACT = null;
@@ -14079,6 +14083,7 @@ function cerrarTarea(id) {
 }
 function resumenTarea(t) {
   const e = estDe(t), s = e.s, w = e.w;
+  if (procDe(t.maq) === 'log') return {txt: LG.ter.length ? `${LG.ter.length} ${LG.ter.length === 1 ? 'bobina' : 'bobinas'} en terceros` : 'Envíos y retiros de terceros', op: '', activa: false};
   if (procDe(t.maq) === 'ext') {
     const row = (s.corr && s.corr.row) || (s.setup && s.setup.row) || (s.cur && s.cur.row);
     const op = (s.cur && s.cur.op) || (s.saved && s.saved.op) || '';
@@ -14132,7 +14137,7 @@ function handleTareas(b) {
   if (a === 'tarea') irATarea(v);
   else if (a === 'tarea-x') cerrarTarea(v);
   else if (a === 'tarea-nueva') { if (!puedeCambiar()) return true; snapTarea(); S.view = 'nueva'; S.nueva = null; }
-  else if (a === 'nueva-proc') S.nueva = v;
+  else if (a === 'nueva-proc') { const ms = Object.keys(MAQS).filter(k => procDe(k) === v); if (ms.length === 1) nuevaTarea(ms[0]); else S.nueva = v; }
   else if (a === 'nueva-back') S.nueva = null;
   else if (a === 'nueva-maq') nuevaTarea(v);
   else if (a === 'nueva-cancel') { S.view = 'carga'; S.nueva = null; }
@@ -14208,6 +14213,226 @@ function salir() {
   S.login = {url: '', clave: '', err: '', busy: false}; S.view = 'login'; render();
 }
 
+
+/* =====================================================================
+   Logística y terceros: enviar y recibir bobinas leyendo el QR,
+   y generar las etiquetas de las partidas que se extruden afuera.
+   ===================================================================== */
+
+PROC_TXT.log = 'Logística';
+const LG = {tab: 'enviar', hechos: [], err: '', elegir: null, ext: [], ter: [], terceros: [], q: '', loading: false, gen: {}, cant: {}, terSel: {}, hora: ''};
+const PLANTA_EXT = ['RODOFELLI', 'VENUS'];
+const esTercero = l => { const v = String(l || '').toUpperCase(); return !!v && !PLANTA_EXT.some(p => v.includes(p)) && (LG.terceros.length ? LG.terceros.some(t => v.includes(t)) : true); };
+
+async function logCargar(manual) {
+  if (LG.loading) return;
+  LG.loading = true; if (proc() === 'log') render();
+  try {
+    const [p, e] = await Promise.all([api('pendientes', {proceso: 'ext'}), api('enProceso')]);
+    LG.ext = p.filas || [];
+    LG.ter = (e.filas || []).filter(b => b['Etapa'] === 'En tercero');
+    LG.terceros = e.terceros || LG.terceros;
+    LG.hora = hhmm(new Date()); LG.err = '';
+    if (manual) toast('Datos actualizados');
+  } catch (err) { LG.err = err.message; }
+  LG.loading = false;
+  if (proc() === 'log') render();
+}
+
+async function logLeer(texto, tercero) {
+  const lote = String(texto || '').trim().toUpperCase();
+  if (W.busy) return;
+  if (!LOTE_RE.test(lote)) { LG.err = `"${texto}" no es un lote válido. El formato es 261126-RO-001.`; render(); return; }
+  const enviar = LG.tab === 'enviar';
+  W.busy = true; LG.err = ''; render();
+  try {
+    const j = await api(enviar ? 'enviarTercero' : 'recibirTercero', {lote, tercero: tercero || '', operador: 'LOGÍSTICA'});
+    if (j.elegir) { LG.elegir = j; LG.terceros = j.terceros || LG.terceros; }
+    else {
+      const b = j.bobina || {};
+      LG.elegir = null;
+      LG.hechos.unshift({tab: LG.tab, lote, partida: b['N° de Partida'], cuenta: b['Cuenta'], tercero: j.tercero, proceso: j.proceso, etapa: j.etapa || 'En tercero', t: hhmm(new Date())});
+      if (enviar) LG.ter.unshift(b); else LG.ter = LG.ter.filter(x => x['LOTE N°'] !== lote);
+      toast(enviar ? `${lote} sale a ${j.tercero} (${String(j.proceso).toLowerCase()})` : `${lote} volvió de ${j.tercero}: pasa a ${String(j.etapa).toLowerCase()}`);
+    }
+    W.manual = '';
+  } catch (e) { LG.err = e.message; }
+  W.busy = false; render();
+}
+
+async function logGenerar(partida) {
+  const o = LG.ext.find(r => String(r['N° de partida']) === String(partida)); if (!o) return;
+  const ter = esTercero(o['Lugar de extrusión (prueba)']) ? '' : (LG.terSel[partida] || '');
+  if (!esTercero(o['Lugar de extrusión (prueba)']) && !ter) { toast('Elegí qué tercero extruda la partida'); return; }
+  LG.gen[partida] = {busy: true}; render();
+  try {
+    const j = await api('etiquetasTercero', {partida, cantidad: Number(LG.cant[partida]) || 0, tercero: ter, operador: 'LOGÍSTICA', idRegistro: newId()});
+    LG.gen[partida] = {lotes: j.lotes, tercero: j.tercero};
+    toast(`${j.lotes.length} ${j.lotes.length === 1 ? 'etiqueta enviada' : 'etiquetas enviadas'} a la impresora`);
+    logCargar();
+  } catch (e) { LG.gen[partida] = {err: e.message}; }
+  render();
+}
+
+function logScanHTML() {
+  const enviar = LG.tab === 'enviar';
+  const hechos = LG.hechos.filter(h => h.tab === LG.tab);
+  return `<div class="scanwrap2">
+      <div class="vf2"><video id="camvid" playsinline muted></video>
+        <div class="vfbox" aria-hidden="true"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span></div>
+        <p class="vfmsg">${W.busy ? 'Buscando la bobina…' : enviar ? 'Leé el QR de cada bobina que sale' : 'Leé el QR de cada bobina que vuelve'}</p></div>
+      <div class="col">
+        <p class="hint" id="camerr" ${W.camErr ? '' : 'hidden'}>${esc(W.camErr)}</p>
+        <label class="field"><span>Lector o lote a mano</span>
+          <input id="scanin" data-in="w.manual" value="${esc(W.manual)}" placeholder="261126-RO-001" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <button class="btn go" data-act="w-buscar" ${W.busy ? 'disabled' : ''}>${enviar ? 'Enviar al tercero' : 'Recibir del tercero'}</button>
+        <p class="hint">${enviar ? 'El tercero sale de la orden de la partida. Si la orden dice planta, te pregunta a cuál va.' : 'La bobina vuelve al depósito del proceso que se hizo afuera.'}</p>
+        ${LG.err ? `<div class="errbox" role="alert"><b>${esc(LG.err)}</b></div>` : ''}
+      </div></div>
+    ${LG.elegir ? `<div class="warnbox lgelegir"><b>${esc(LG.elegir.mensaje)}</b>
+      <div class="chips">${(LG.elegir.terceros || LG.terceros).map(t => `<button class="chip" data-act="lg-ter" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <div class="row"><button class="btn small" data-act="lg-noter">Cancelar</button></div></div>` : ''}
+    ${hechos.length ? `<h3>${enviar ? 'Salieron ahora' : 'Volvieron ahora'} (${hechos.length})</h3>
+      <div class="tablewrap"><table class="plain"><thead><tr><th>Hora</th><th>Lote</th><th>Partida</th><th>Cuenta</th><th>Tercero</th><th>Proceso</th>${enviar ? '' : '<th>Pasa a</th>'}</tr></thead>
+      <tbody>${hechos.map(h => `<tr><td class="num">${h.t}</td><td class="num">${esc(h.lote)}</td><td class="num">${esc(h.partida ?? '')}</td><td>${esc(h.cuenta || '')}</td>
+        <td><b>${esc(h.tercero || '')}</b></td><td>${esc(h.proceso || '')}</td>${enviar ? '' : `<td>${esc(h.etapa)}</td>`}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${logTercerosHTML()}`;
+}
+function logTercerosHTML() {
+  const por = {};
+  LG.ter.forEach(b => { const t = b['Tercero'] || '—'; (por[t] = por[t] || []).push(b); });
+  const ks = Object.keys(por).sort();
+  return `<div class="row between lghead"><h3>En terceros ahora</h3><span class="hint">${LG.loading ? 'Actualizando…' : LG.hora ? `Actualizado ${LG.hora}` : ''}</span></div>
+    ${ks.length ? `<div class="tergrid">${ks.map(t => `<div class="tercard"><div class="row between"><b>${esc(t)}</b><span class="hint">${por[t].length} ${por[t].length === 1 ? 'bobina' : 'bobinas'}</span></div>
+      <ul class="mini">${por[t].map(b => `<li><span>${esc(b['LOTE N°'])} · partida ${esc(b['N° de Partida'])}</span><span class="hint">${esc(b['Proceso en tercero'] || '')}</span></li>`).join('')}</ul></div>`).join('')}</div>`
+      : `<p class="hint">No hay bobinas en terceros.</p>`}`;
+}
+function logEtiquetasHTML() {
+  const q = LG.q.trim().toLowerCase();
+  const filas = LG.ext.filter(r => !q || [r['N° de partida'], r['Cuenta'], r['Medidas de bobina']].some(x => String(x ?? '').toLowerCase().includes(q)));
+  const afuera = filas.filter(r => esTercero(r['Lugar de extrusión (prueba)']));
+  const otras = q ? filas.filter(r => !esTercero(r['Lugar de extrusión (prueba)'])) : [];
+  const card = (r, enPlanta) => {
+    const p = String(r['N° de partida']), g = LG.gen[p] || {}, total = r['Cantidad de bobinas'] || 0;
+    const prod = String(r['Producto - Código'] || '').split(' - ').slice(0, -1).join(' - ');
+    const cant = LG.cant[p] !== undefined ? LG.cant[p] : (r['BOBINAS RESTANTES'] ?? total);
+    return `<div class="card col lgcard">
+      <div class="row between"><div><span class="pn">${esc(p)}</span> <b>${esc(r['Cuenta'] || '')}</b></div><span class="etag e6">${esc(r['Lugar de extrusión (prueba)'] || 'Sin lugar')}</span></div>
+      <p class="hint">${esc(prod || 'Producto sin tipo')} · bobina ${esc(r['Medidas de bobina'] || '')} · ${total} ${total === 1 ? 'bobina' : 'bobinas'}</p>
+      ${enPlanta ? `<div class="chips">${LG.terceros.map(t => `<button class="chip" aria-pressed="${LG.terSel[p] === t}" data-act="lg-tersel" data-v="${esc(t)}" data-p="${esc(p)}">${esc(t)}</button>`).join('')}</div>` : ''}
+      <div class="row"><label class="field lgcant"><span>Etiquetas a generar</span><input inputmode="numeric" data-in="lg.cant" data-p="${esc(p)}" value="${esc(cant)}"></label>
+        <button class="btn go" data-act="lg-gen" data-v="${esc(p)}" ${g.busy ? 'disabled' : ''}>${g.busy ? 'Generando…' : 'Generar e imprimir etiquetas'}</button></div>
+      ${g.lotes ? `<div class="okbox"><b>${g.lotes.length} ${g.lotes.length === 1 ? 'bobina creada' : 'bobinas creadas'} en ${esc(g.tercero)}</b><span>${g.lotes.map(esc).join(', ')}. Las etiquetas salen por la impresora de la PC.</span></div>` : ''}
+      ${g.err ? `<div class="errbox"><b>${esc(g.err)}</b></div>` : ''}
+    </div>`;
+  };
+  return `<p class="hint">Cuando una partida se extruda afuera, generá acá sus bobinas: cada una recibe su lote y su etiqueta con cliente, medidas de la bolsa y tipo de producto. Quedan en el tercero hasta que se reciban.</p>
+    <div class="toolbar"><input class="search" type="search" data-in="lg.q" placeholder="Buscar otra partida por número o cliente" value="${esc(LG.q)}" aria-label="Buscar partida">
+      <button class="btn small" data-act="lg-reload" ${LG.loading ? 'disabled' : ''}>Actualizar</button></div>
+    ${afuera.length ? afuera.map(r => card(r, false)).join('') : `<p class="hint">${LG.loading ? 'Cargando…' : 'No hay partidas de extrusión asignadas a terceros en la hoja EXTRUSIÓN.'}</p>`}
+    ${otras.length ? `<h3>Otras partidas que coinciden</h3><p class="hint">Están asignadas a planta. Elegí el tercero si se mandan afuera.</p>${otras.slice(0, 12).map(r => card(r, true)).join('')}` : ''}`;
+}
+function logHTML() {
+  const tabs = [['enviar', 'Enviar a tercero'], ['recibir', 'Recibir de tercero'], ['etiquetas', 'Extrusión afuera: etiquetas']];
+  return `<div class="body">
+    <div class="row between"><h2 class="q">Terceros</h2><button class="btn small" data-act="lg-reload" ${LG.loading ? 'disabled' : ''}>Actualizar</button></div>
+    <div class="seg lgtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-pressed="${LG.tab === k}" aria-selected="${LG.tab === k}" data-act="lg-tab" data-v="${k}">${l}</button>`).join('')}</div>
+    ${LG.tab === 'etiquetas' ? logEtiquetasHTML() : logScanHTML()}
+  </div>`;
+}
+function handleLog(b) {
+  const a = b.dataset.act || '', v = b.dataset.v;
+  if (!a.startsWith('lg-')) return false;
+  if (a === 'lg-tab') { LG.tab = v; LG.err = ''; LG.elegir = null; if (v === 'etiquetas' && !LG.ext.length) logCargar(); }
+  else if (a === 'lg-reload') { logCargar(true); return true; }
+  else if (a === 'lg-ter') { const l = LG.elegir && LG.elegir.lote; LG.elegir = null; logLeer(l, v); return true; }
+  else if (a === 'lg-noter') LG.elegir = null;
+  else if (a === 'lg-tersel') LG.terSel[b.dataset.p] = v;
+  else if (a === 'lg-gen') { logGenerar(v); return true; }
+  render();
+  return true;
+}
+function inputLog(t) {
+  const k = t.dataset.in;
+  if (k === 'lg.q') { LG.q = t.value; render(); const i = $('[data-in="lg.q"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return true; }
+  if (k === 'lg.cant') { LG.cant[t.dataset.p] = t.value.replace(/[^\d]/g, ''); return true; }
+  return false;
+}
+
+/* ---------- Stock: lo que está en las máquinas ahora y el estado de cada pedido ---------- */
+const ETAPAS_STK = ['Depósito extrudado', 'En impresión', 'Depósito impreso', 'En confección', 'Depósito confeccionado'];
+const CLS_STK = Object.assign({}, ETAPA_CLS, {'En tercero': 'e6'});
+const ESTADO_CLS = r => { const e = String(r['Estado resumido'] || r['Estado actual'] || '');
+  return /TERMINADO/.test(e) ? 'e5' : /TERCEROS/.test(e) ? 'e6' : /FRENADA/.test(e) ? 'e7' : /CONFECCI/.test(e) ? 'e4' : /IMPRESI/.test(e) ? 'e2' : 'e1'; };
+const procDeMaquina = v => { const k = Object.keys(MAQS).find(x => MAQS[x].valor === v || x === v); return k ? procDe(k) : 'ext'; };
+function maquinasHTML() {
+  const ms = STK.maquinas || [];
+  const libres = Object.keys(MAQS).filter(k => procDe(k) !== 'log' && !ms.some(m => m['Máquina'] === MAQS[k].valor || m['Máquina'] === k));
+  return `<div class="maqs" aria-label="Máquinas trabajando ahora">
+    ${ms.map(m => { const p = procDeMaquina(m['Máquina']), k = Object.keys(MAQS).find(x => MAQS[x].valor === m['Máquina'] || x === m['Máquina']);
+      return `<div class="maqcard p-${p}"><span class="tproc">${esc(m['Proceso'] || '')}</span><b>${esc(k ? lblMaq(k) : m['Máquina'])}</b>
+        <span>Partida ${esc(m['N° de Partida'] || '—')}${m['LOTE N°'] ? ` · ${esc(m['LOTE N°'])}` : ''}</span>
+        <small>${esc(m['Cuenta'] || '')}</small><small>${esc(m['Operador'] || '')}${m['Desde'] ? ` · desde ${esc(String(m['Desde']).slice(-5))}` : ''}</small></div>`; }).join('')}
+    ${libres.map(k => `<div class="maqcard libre p-${procDe(k)}"><span class="tproc">${PROC_TXT[procDe(k)]}</span><b>${esc(lblMaq(k))}</b><small>Sin trabajo cargado</small></div>`).join('')}
+  </div>`;
+}
+function pedidosHTML() {
+  const q = STK.q.trim().toLowerCase();
+  const rs = (STK.estados || []).filter(r => !STK.filtroEst || r['Estado resumido'] === STK.filtroEst)
+    .filter(r => !q || [r['N° de Partida'], r['Cuenta'], r['Producto'], r['Estado actual']].some(x => String(x ?? '').toLowerCase().includes(q)));
+  const cuenta = {};
+  (STK.estados || []).forEach(r => { const k = r['Estado resumido'] || '—'; cuenta[k] = (cuenta[k] || 0) + 1; });
+  const orden = ['EXTRUSIÓN EN CONSTRUBOL', 'IMPRESIÓN EN CONSTRUBOL', 'CONFECCIÓN EN CONSTRUBOL', 'EN TERCEROS', 'TERMINADO'];
+  const ks = Object.keys(cuenta).sort((a, b) => (orden.indexOf(a) + 1 || 9) - (orden.indexOf(b) + 1 || 9));
+  return `<div class="chips estchips">${ks.map(k => `<button class="chip" aria-pressed="${STK.filtroEst === k}" data-act="stk-est" data-v="${esc(k)}">${esc(k.charAt(0) + k.slice(1).toLowerCase())} <b>${cuenta[k]}</b></button>`).join('')}</div>
+    <div class="toolbar"><input class="search" type="search" data-in="w.sq" placeholder="Buscar por partida, cliente, producto o estado" value="${esc(STK.q)}" aria-label="Buscar pedidos">
+      <span class="hint">${rs.length} ${rs.length === 1 ? 'pedido' : 'pedidos'}</span></div>
+    <div class="tablewrap"><table class="plain"><thead><tr><th>Partida</th><th>Cuenta</th><th>Producto</th><th>Estado actual</th><th>Avance</th><th>Extrusión</th><th>Impresión</th><th>Confección</th></tr></thead>
+    <tbody>${rs.length ? rs.map(r => `<tr><td class="num">${esc(r['N° de Partida'])}</td><td>${esc(r['Cuenta'] || '')}</td><td>${esc(r['Producto'] || '')}</td>
+      <td><span class="etag ${ESTADO_CLS(r)}">${esc(r['Estado actual'])}</span></td><td class="num">${esc(r['Detalle'] || '')}</td>
+      <td>${esc(r['Lugar de extrusión'] || '')}</td><td>${esc(r['Lugar de impresión'] || '—')}</td><td>${esc(r['Lugar de confección'] || '')}</td></tr>`).join('')
+      : `<tr><td colspan="8"><p class="hint">${STK.loading ? 'Cargando…' : 'No hay pedidos para mostrar.'}</p></td></tr>`}</tbody></table></div>`;
+}
+function stockHTML() {
+  const sum = (rs, k) => rs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  const vista = STK.vista || 'bobinas';
+  const enExt = (STK.maquinas || []).filter(m => /extrusi/i.test(m['Proceso'] || ''));
+  const ter = STK.rows.filter(r => r['Etapa'] === 'En tercero');
+  const card = (e, rs, i) => `${i ? '<span class="flowarrow" aria-hidden="true">→</span>' : ''}<button class="stcard ${CLS_STK[e]} ${STK.filtro === e ? 'on' : ''}" data-act="w-filtro" data-v="${e}">
+      <span class="stname">${e}</span><span class="stnum">${rs.length}</span>
+      <span class="stsub">${e === 'Depósito confeccionado' ? `${fmt(sum(rs, 'Cantidad confeccionada'), 0)} unidades` : `${rs.length === 1 ? 'bobina' : 'bobinas'}, ${fmt(sum(rs, 'Peso de bobina (kg)'), 1)} kg`}</span></button>`;
+  const cards = `<div class="stcard e0 info"><span class="stname">En extrusión</span><span class="stnum">${enExt.length}</span>
+      <span class="stsub">${enExt.length ? enExt.map(m => `partida ${esc(m['N° de Partida'])}`).join(', ') : 'Ninguna extrusora cargando'}</span></div>
+    ${ETAPAS_STK.map((e, i) => card(e, STK.rows.filter(r => r['Etapa'] === e), 1)).join('')}
+    <span class="flowsep" aria-hidden="true"></span>${card('En tercero', ter, 0)}`;
+  const q = STK.q.trim().toLowerCase();
+  const orden = ETAPAS_STK.concat(['En tercero']);
+  const lista = STK.rows.filter(r => !STK.filtro || r['Etapa'] === STK.filtro)
+    .filter(r => !q || [r['LOTE N°'], r['N° de Partida'], r['Cuenta'], r['Medidas de bobina'], r['Tercero']].some(x => String(x ?? '').toLowerCase().includes(q)))
+    .sort((a, b) => orden.indexOf(a['Etapa']) - orden.indexOf(b['Etapa']) || String(b['Desde']).localeCompare(String(a['Desde'])));
+  const bobinas = `<div class="flow">${cards}</div>
+    <div class="toolbar"><input class="search" type="search" data-in="w.sq" placeholder="Buscar por lote, partida, cliente, medida o tercero" value="${esc(STK.q)}" aria-label="Buscar en el stock">
+      ${STK.filtro ? `<button class="btn small" data-act="w-filtro" data-v="">Ver todas las etapas</button>` : ''}<span class="hint">${lista.length} ${lista.length === 1 ? 'bobina' : 'bobinas'}</span></div>
+    <div class="tablewrap"><table class="plain"><thead><tr><th>Lote</th><th>Partida</th><th>Cuenta</th><th>Medidas</th><th>Etapa</th><th>Máquina o tercero</th><th>Peso</th><th>Unidades</th><th>Desde</th></tr></thead>
+    <tbody>${lista.length ? lista.map(r => `<tr><td class="num">${esc(r['LOTE N°'])}</td><td class="num">${esc(r['N° de Partida'])}</td><td>${esc(r['Cuenta'] || '')}</td>
+      <td class="num">${esc(r['Medidas de bobina'] || '')}</td><td><span class="etag ${CLS_STK[r['Etapa']] || ''}">${esc(r['Etapa'])}${r['Etapa'] === 'En tercero' && r['Proceso en tercero'] ? ` · ${esc(String(r['Proceso en tercero']).toLowerCase())}` : ''}</span></td>
+      <td>${esc(r['Etapa'] === 'En tercero' ? r['Tercero'] || '' : r['Máquina'] || '')}</td><td class="num">${r['Peso de bobina (kg)'] !== '' && r['Peso de bobina (kg)'] != null ? fmt(r['Peso de bobina (kg)'], 1) + ' kg' : '—'}</td>
+      <td class="num">${r['Cantidad confeccionada'] ? fmt(r['Cantidad confeccionada'], 0) : '—'}</td><td>${esc(r['Desde'] || '')}</td></tr>`).join('')
+      : `<tr><td colspan="9"><p class="hint">${STK.loading ? 'Cargando…' : 'No hay bobinas para mostrar.'}</p></td></tr>`}</tbody></table></div>`;
+  return `<div class="body">
+    <div class="row between"><div><h2 class="q">Stock y estado de pedidos</h2><p class="hint">Lo que hay en planta y en terceros ahora. El estado de cada pedido lo calcula la app con cada movimiento.</p></div>
+      <div class="row"><span class="hint">${STK.loading ? 'Actualizando…' : STK.hora ? `Actualizado ${STK.hora}` : ''}</span><button class="btn small" data-act="w-stock" ${STK.loading ? 'disabled' : ''}>Actualizar</button></div></div>
+    <h3>Ahora en las máquinas</h3>${maquinasHTML()}
+    <div class="seg stktabs" role="tablist"><button role="tab" aria-pressed="${vista === 'bobinas'}" data-act="stk-vista" data-v="bobinas">Bobinas por etapa</button><button role="tab" aria-pressed="${vista === 'pedidos'}" data-act="stk-vista" data-v="pedidos">Estado de pedidos</button></div>
+    ${vista === 'pedidos' ? pedidosHTML() : bobinas}</div>`;
+}
+function handleStk(b) {
+  const a = b.dataset.act || '', v = b.dataset.v;
+  if (a === 'stk-vista') { STK.vista = v; STK.q = ''; render(); return true; }
+  if (a === 'stk-est') { STK.filtroEst = STK.filtroEst === v ? '' : v; render(); return true; }
+  return false;
+}
+
 /* ---------- render ---------- */
 function render() {
   const scr = $('#scr');
@@ -14219,7 +14444,7 @@ function render() {
   }
   const ext = proc() === 'ext';
   let html = bar() + (S.view === 'config' ? configHTML() : S.view === 'stock' ? stockHTML()
-    : !ext ? (S.view === 'pend' ? pend2HTML() : carga2HTML())
+    : proc() === 'log' ? logHTML() : !ext ? (S.view === 'pend' ? pend2HTML() : carga2HTML())
     : S.view === 'pend' ? `<div class="body">${pendHTML()}</div>` : cargaHTML());
   if (ext && S.view === 'pend' && S.detail) html += detailHTML();
   if (ext && S.view === 'carga') {
@@ -14249,6 +14474,7 @@ scr.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-k]'); if (!b || b.disabled) return;
   if (handleTareas(b)) return;
   if (b.dataset.act === 'logout') { salir(); return; }
+  if (handleLog(b) || handleStk(b)) return;
   if (b.dataset.act === 'login-demo') { ingresar(SIM_URL, 'prueba'); return; }
   if (handle2(b)) return;
   const a = b.dataset.act, v = b.dataset.v, c = S.corr;
@@ -14287,6 +14513,10 @@ scr.addEventListener('click', e => {
   }
   else if (a === 'back') S.wiz.i = Math.max(0, S.wiz.i - 1);
   else if (a === 'fwd') {
+    if (stepId() === 'orden' && S.setup && S.setup.row && !S.corr && !S.setup.avisada) {
+      S.setup.avisada = true;
+      encolar({tipo: 'maquina', localId: newId(), datos: {maquina: S.maq, proceso: 'ext', partida: S.setup.row[K.partida], cuenta: S.setup.row[K.cuenta], operador: up(S.cur && S.cur.op), desde: new Date().toISOString()}});
+    }
     if (stepId() !== 'guardar') S.wiz.i++;
     else {
       if (!S.corr) {
@@ -14336,6 +14566,7 @@ scr.addEventListener('click', e => {
   else if (a === 'closecorr') {
     const r = c.row, kg = c.done.reduce((s, x) => s + x.peso, 0);
     enviarCierre(c);
+    encolar({tipo: 'maquina', localId: newId(), datos: {maquina: S.maq, fin: true}});
     HIST[hkey(r)] = {partida: String(r[K.partida]), fecha: dShort(), maq: MAQS[S.maq].name, params: {...c.params}};
     r[K.hechas] += c.done.length;
     r[K.rest] = Math.max(0, r[K.cant] - r[K.hechas]);
