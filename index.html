@@ -12936,7 +12936,8 @@ const GROUPS = [
 ];
 const OPS = ['Alviso','Ibarra','Leyes','Sosa'];
 const CONOS = [{n:'Tubo cartón grueso',f:0.01675},{n:'Tubo cartón fino',f:0.01221},{n:'Tubo plástico grueso',f:0.03401},{n:'Tubo plástico fino',f:0.01756}];
-const MATS = ['(207/208)','207 puro','208 puro','207 con recuperado','Biocompostable'];
+/* Materias primas habilitadas: salen de la hoja "Materia prima" del Sheets (se actualizan al traer los trabajos). */
+let MATS = ['BIOCOMPOSTABLE','40% BAJA DENSIDAD CRISTAL - 207 / 60% DOWLEX TG2085','BAJA DENSIDAD RECUPERADO CRISTAL','BAJA DENSIDAD CRISTAL - 207','BAJA DENSIDAD RECUPERADO BLANCO','BAJA DENSIDAD RECUPERADO CARAMELO','BAJA DENSIDAD RECUPERADO COLOR','BAJA DENSIDAD RECUPERADO NEGRO','ALTA DENSIDAD CRISTAL','ALTA DENSIDAD RECUPERADO BLANCO','ALTA DENSIDAD RECUPERADO COLOR','ADHESIVO INVIOLABLE','ADHESIVO COMÚN'];
 const MOTIVOS = ['Globo pinchado','Corte de energía','Cambio de medida','Cambio de color','Cambio de material'];
 const PARAMS = [['tiro','Tiro',''],['tornillo','Tornillo',''],['bobinado','Bobinado',''],['camisa1','Camisa 1','°C'],['camisa2','Camisa 2','°C'],['filtro','Filtro','°C'],['matriz','Matriz','°C'],['boquilla','Boquilla','']];
 const MAQS = {
@@ -13013,6 +13014,16 @@ function devTag(real, teo) {
   const p = (real / teo - 1) * 100, a = Math.abs(p);
   return `<span class="tag ${a <= 5 ? 'ok' : a <= 10 ? 'warn' : 'bad'}">${p > 0 ? '+' : ''}${fmt(p, 1)} % contra el teórico</span>`;
 }
+try { const m = store.get('materias', []); if (Array.isArray(m) && m.length) MATS = m; } catch (e) {}
+/* Mezcla de aditivo: la suma de los gramos de la fórmula (normalmente 1000 g = 1 kg). */
+function mezclaDe(r) {
+  const a = parseAdit(r[K.adit]);
+  if (!a) return null;
+  const g = a.comps.reduce((s, c) => s + (c.g > 1 ? c.g : 0), 0) || 1000;
+  return {a, g, kg: g / 1000, uno: Math.abs(g - 1000) <= 20};
+}
+const mezclaTxt = m => m.uno ? 'mezclas de 1 kg' : `mezclas de ${fmt(m.g, 0)} g`;
+const mezclasOk = c => { const m = mezclaDe(c.row); return !m || (String(c.mezclas ?? '') !== '' && !isNaN(num(c.mezclas)) && num(c.mezclas) >= 0); };
 function padHTML(t) {
   return `<div class="pad">${['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k =>
     `<button type="button" data-k="${k}" data-t="${t}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>`;
@@ -13174,6 +13185,14 @@ function closeHTML() {
           <dt>Duración</dt><dd>${mins >= 60 ? Math.floor(mins / 60) + ' h ' : ''}${mins % 60} min</dd>
         </dl>
       </div>
+      ${(m => m ? `<div class="card col">
+        <h2 class="q">¿Cuántas ${mezclaTxt(m)} preparaste?</h2>
+        ${aditHTML(r)}
+        <div class="weighgrid"><div class="col">
+          <div class="fbox on"><span class="fl">Mezclas preparadas en esta corrida</span><span class="fv cond">${c.mezclas || '—'}</span></div>
+        </div>${padHTML('mezclas')}</div>
+          <p class="hint">Cada mezcla lleva ${m.a.comps.map(x => x.g > 1 ? `${fmt(x.g, 0)} g de ${esc(x.n)}` : esc(x.n)).join(' + ')}${m.uno ? '' : ` (${fmt(m.g, 0)} g en total)`}.${String(c.mezclas || '') !== '' && !isNaN(num(c.mezclas)) ? ` En total se usaron <b>${fmt(num(c.mezclas) * m.kg, 2)} kg</b> de aditivo.` : ''} Si usaste media mezcla, poné 0,5.</p>
+      </div>` : '')(mezclaDe(r))}
     </div>${pesosTable(c)}</div>
     <div class="footbar"><span class="status" id="st"></span>
       <div class="row">${c.early ? `<button class="btn" data-act="resume">Seguir cargando</button>` : ''}<button class="btn go" id="go" data-act="closecorr">Cerrar corrida</button></div></div>`;
@@ -13183,12 +13202,13 @@ function updateClose() {
   const kg = c.done.reduce((s, x) => s + x.peso, 0);
   let msg = '', ok = c.done.length > 0;
   if (!c.done.length) msg = 'No hay bobinas guardadas en esta corrida';
+  else if (!mezclasOk(c)) { ok = false; msg = 'Falta cargar cuántas mezclas de aditivo preparaste'; }
   st.textContent = ok ? 'Todo listo para cerrar' : msg;
   st.className = 'status' + (ok ? ' okk' : '');
   $('#go').disabled = !ok;
 }
 /* ---------- carga: asistente paso a paso ---------- */
-const STEPS_FIRST = [['op','Operario'],['partida','Partida'],['orden','Orden'],['params','Parámetros'],['cono','Cono'],['peso','Peso'],['guardar','Guardar']];
+const STEPS_FIRST = [['op','Operario'],['partida','Partida'],['orden','Orden'],['mat','Materia prima'],['params','Parámetros'],['cono','Cono'],['peso','Peso'],['guardar','Guardar']];
 const STEPS_NEXT = [['op','Operario'],['cono','Cono'],['peso','Peso'],['guardar','Guardar']];
 const TOL = 2; // tolerancia de peso en %
 const PIN_SUP = '1234';
@@ -13227,7 +13247,7 @@ function stepOk(id) {
   switch (id) {
     case 'op': return !!b.op;
     case 'partida': return !!(c && c.row);
-    case 'mat': return !!c.material && (!parseAdit(c.row[K.adit]) || num(c.adIni) > 0);
+    case 'mat': return !!c.material;
     case 'params': return PARAMS.every(([k]) => c.params[k] !== '' && !isNaN(c.params[k]));
     case 'cono': return !!b.cono;
     case 'peso': return pesoInfo().p > 0;
@@ -13277,18 +13297,10 @@ function ordenStep() {
     </dl>`;
 }
 function matStep() {
-  const c = ctx(), r = c.row, a = parseAdit(r[K.adit]);
-  return `<h2 class="q">Material y aditivo</h2>
-    <p class="hint">Se carga una sola vez, en la primera bobina de la corrida.</p>
-    <h3>Material utilizado</h3>
-    <div class="chips">${MATS.map(m => `<button class="chip" aria-pressed="${c.material === m}" data-act="mat" data-v="${m}">${m}</button>`).join('')}</div>
-    <h3>Aditivo</h3>
-    ${a ? `${aditHTML(r)}
-      <div class="weighgrid"><div class="col">
-        <div class="fbox on"><span class="fl">Peso de la bolsa de aditivo antes de empezar</span><span class="fv cond">${c.adIni || '—'} <small>kg</small></span></div>
-        <p class="hint">Al cerrar la corrida se vuelve a pesar la bolsa y la diferencia es lo que se usó.</p>
-      </div>${padHTML('adIni')}</div>`
-      : '<p class="hint">Esta partida no lleva aditivo.</p>'}`;
+  const c = ctx(), r = c.row;
+  return `<h2 class="q">¿Qué materia prima estás usando?</h2>
+    <p class="hint">Se elige una sola vez, en la primera bobina de la corrida. Si la cambian a mitad de la corrida, cargalo en Datos de la corrida.${r[K.mat] ? ` La orden pide ${esc(r[K.mat])}.` : ''}</p>
+    <div class="chips">${MATS.map(m => `<button class="chip" aria-pressed="${c.material === m}" data-act="mat" data-v="${m}">${m}</button>`).join('')}</div>`;
 }
 function paramsStep() {
   const c = ctx(), r = c.row, h = c.hist, m = MAQS[S.maq].name;
@@ -13345,6 +13357,7 @@ function guardarStep() {
       <div><dt>Diferencia</dt><dd class="cond">${x.dev > 0 ? '+' : ''}${fmt(x.dev, 1)} %</dd></div>
       <div><dt>Estado del peso</dt><dd>${flagTag(x.dev)}</dd></div>
       <div><dt>Scrap de esta bobina</dt><dd class="cond">${fmt(sk, 1)} kg</dd></div>
+      ${isFirst() ? `<div><dt>Materia prima</dt><dd>${esc(c.material || '—')}</dd></div>` : ''}
       ${isFirst() ? `<div><dt>Parámetros</dt><dd>${c.histUsed ? 'Del historial' : 'Promedios de la máquina'}${c.edited ? ', con ajustes' : ''}</dd></div>` : ''}
     </dl>
     <p class="hint">Bobina ${nNow()}/${r[K.cant]}. El lote lo asigna el Sheets al guardar.</p>`;
@@ -13366,9 +13379,9 @@ function labelHTML(b, r) {
     <div class="lb-head"><span>Bobina extrudada</span><span>${MAQS[S.maq].name}</span></div>
     <div class="lb-main">
       <div class="lb-data">
-        <div class="lb-lote lb-cli">${esc(String(r[K.cuenta]).replace(/\s*\(.*\)\s*$/, '')) || b.lote || 'Lote pendiente'}</div>
+        <div class="lb-lote">${b.lote || 'Lote pendiente'}</div>
         <dl>
-          <dt>Código</dt><dd>${b.lote || 'Pendiente'}</dd>
+          <dt>Cliente</dt><dd>${esc(String(r[K.cuenta]).replace(/\s*\(.*\)\s*$/, ''))}</dd>
           <dt>Partida</dt><dd>${r[K.partida]}</dd>
           <dt>Medidas</dt><dd>${r[K.med]}</dd>
           <dt>Peso neto</dt><dd>${fmt(b.peso, 2)} kg</dd>
@@ -13435,6 +13448,8 @@ function modalHTML() {
     <div class="sheet" role="dialog" aria-label="Datos de la corrida">
       <div class="row between"><h2 class="q">Datos de la corrida</h2><button class="btn small" data-act="closemodal">Cancelar</button></div>
       <p class="hint">Los cambios rigen desde ${from} y quedan registrados con la hora.</p>
+      <h3>Materia prima</h3>
+      <div class="chips">${MATS.map(m => `<button class="chip" aria-pressed="${d.material === m}" data-act="mmat" data-v="${m}">${m}</button>`).join('')}</div>
       <h3>Datos de extrusión</h3>
       ${paramFields(d.params, 'm')}
       ${S.corr.changes.length ? `<h3>Cambios de esta corrida</h3><ul class="mini">${S.corr.changes.map(x => `<li><span>${x.txt}</span><b>${x.t}</b></li>`).join('')}</ul>` : ''}
@@ -13502,6 +13517,7 @@ async function cargarPendientes(manual) {
   try {
     const j = await api('pendientes');
     ROWS = j.filas || [];
+    if (Array.isArray(j.materias) && j.materias.length) { MATS = j.materias; store.set('materias', MATS); }
     Object.keys(HIST).forEach(k => delete HIST[k]); Object.assign(HIST, j.historial || {});
     SYNC.hora = j.hora || hhmm(new Date());
     store.set('cache-pendientes', ROWS); store.set('cache-historial', HIST); store.set('cache-hora', SYNC.hora);
@@ -13560,7 +13576,7 @@ function enviarBobina(b) {
     'Fecha y hora de registro': b.t1.toISOString(), 'Cuenta': r[K.cuenta], 'N° de Partida': r[K.partida],
     'Máquina': S.maq, 'Medidas de bobina': r[K.med], 'Material': r[K.mat] || '', 'Aditivo + dosificador': r[K.adit] || '-',
     'Cantidad de bobinas': b.total, 'Metros por bobina': r[K.metros], 'Peso teorico': b.teo, 'Comentarios del vendedor': r[K.com] || '',
-    'Cono utilizado': up(b.cono), 'Grosor promedio': '', 'Peso de bobina': b.peso, 'Operador': up(b.op),
+    'Cono utilizado': up(b.cono), 'Material utilizado': c.material || '', 'Grosor promedio': '', 'Peso de bobina': b.peso, 'Operador': up(b.op),
     'TIRO': c.params.tiro, 'TORNILLO': c.params.tornillo, 'BOBINADO': c.params.bobinado, 'CAMISA 1': c.params.camisa1, 'CAMISA 2': c.params.camisa2,
     'FILTRO': c.params.filtro, 'MATRIZ': c.params.matriz, 'BOQUILLA': c.params.boquilla, 'Peso Scrap': sk, 'Dosificador': dosDe(r),
     'Mes': mes(b.t1), 'ID de corrida': c.id, 'Inicio de bobina': b.t0.toISOString(), 'Diferencia de peso (kg)': n2(b.peso - b.teo),
@@ -13570,14 +13586,15 @@ function enviarBobina(b) {
   /* El scrap toma el material con el que se guarda la bobina. En un cambio de MP o de color, esa bobina ya es la del material nuevo. */
   const scrap = b.scrap.map(x => ({
     'Fecha y hora': x.d.toISOString(), 'N° de Partida': r[K.partida], 'Cuenta': r[K.cuenta], 'Máquina': S.maq, 'Operador': up(b.op),
-    'Motivo': x.motivo, 'Peso scrap (kg)': x.kg, 'Tipo de material': r[K.mat] || '', 'Aditivo / color': colorDe(r),
+    'Motivo': x.motivo, 'Peso scrap (kg)': x.kg, 'Tipo de material': r[K.mat] || '', 'Material utilizado': c.material || '', 'Aditivo / color': colorDe(r),
     'Asignación del material': MOT_CAMBIO.includes(x.motivo) ? 'Material nuevo (bobina en curso)' : 'Material de la bobina',
     'ID de corrida': c.id, 'Mes': mes(x.d)}));
   encolar({tipo: 'bobina', localId: b.localId, datos: {codigoMaquina: MAQS[S.maq].code, idRegistro: b.localId, fila, scrap}});
 }
 function enviarCierre(c) {
-  const r = c.row, a = parseAdit(r[K.adit]);
+  const r = c.row, m = mezclaDe(r), mz = m && String(c.mezclas ?? '') !== '' ? num(c.mezclas) : null;
   encolar({tipo: 'cerrar', datos: {idCorrida: c.id,
+    mezclas: mz, mezclaKg: m ? m.kg : null, aditivoUsado: mz === null ? null : Math.round(mz * m.kg * 1000) / 1000, bolsaCierre: '',
     historial: {clave: hkey(r), medidas: r[K.med], producto: r[K.prod] || '', maquina: MAQS[S.maq].name, partida: String(r[K.partida]), params: {...c.params}}}});
 }
 
@@ -14482,6 +14499,7 @@ scr.addEventListener('click', e => {
     const t = b.dataset.t;
     if (t === 'peso') { S.cur.peso = padPress(S.cur.peso, b.dataset.k); S.cur.auth = false; S.cur.pinOpen = false; }
     else if (t === 'adIni') S.setup.adIni = padPress(S.setup.adIni, b.dataset.k);
+    else if (t === 'mezclas') S.corr.mezclas = padPress(String(S.corr.mezclas ?? ''), b.dataset.k);
     else S.sk.kg = padPress(S.sk.kg, b.dataset.k);
   }
   else if (a === 'view') { S.view = v; S.detail = null; if (v === 'config') { S.cfgDraft = null; S.cfgMsg = ''; } if (v === 'pend') cargarPendientes(); if (v === 'stock') cargarStock(); }
